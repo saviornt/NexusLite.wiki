@@ -1,3 +1,74 @@
+# NexusLite Threat Model (v0.1)
+
+## Scope
+
+- Assets: user data (documents), keys and passwords, WASP manifest/segments, logs, config.
+- Actors: user/admin, local attacker on host, malicious dependency, CI actor, filesystem adversary.
+- Trust boundaries: CLI/API ↔ engine ↔ filesystem; human TTY vs non-interactive env; dependency supply chain.
+
+## Assumptions
+
+- Single-process embedded DB on a trusted OS user account.
+- No network exposure; all I/O is local files.
+- Users can opt-in to PBE encryption and signature verification.
+
+## Key risks and mitigations
+
+- Credential exposure: masked TTY prompts; env-only for non-interactive; redact secrets in logs.
+- Tampered DB/WASP: optional signature verification with policy and override; snapshot embeds index descriptors.
+- Data-at-rest: PBE AES-256-GCM with Argon2id; authenticated encryption; header format versioned.
+- Supply chain: CI runs audit/deny; Dependabot weekly; forbid unsafe; clippy pedantic; license and source policies.
+- Logging: logs written next to DB; paths sanitized; secret redaction enforced.
+
+## Out of scope (for now)
+
+- Multi-tenant isolation; remote protocol; hardware enclave; formal crypto proofs.
+
+## Validation
+
+- Tests cover PBE open/restore, tamper detection, and CLI flows; CI enforces lint/security checks.
+
+## Future
+
+- Migrate all lazy statics to std LazyLock (done in core/test paths); extend to any remaining modules.
+- Add file permissions hardening on Unix/Windows; explicit secure wipe for temp material; structured logs.
+
+# Security Policy
+
+This project follows a security-first approach for code, dependencies, and release processes.
+
+## Reporting a Vulnerability
+
+If you discover a security vulnerability, please open a private issue or contact the maintainer directly. Avoid including sensitive details in public issues.
+
+## Supply Chain and Code Hygiene
+
+- Dependencies:
+  - Use `cargo audit` and `cargo deny` in CI to fail on vulnerable, yanked, or unlicensed crates.
+  - Prefer minimal, pinned dependency sets; avoid unnecessary transitive crates.
+- Compiler and lints:
+  - Build with warnings denied in CI and enable Clippy pedantic/nursery where possible.
+  - Forbid `unsafe` in the crate (or gate behind a feature if absolutely required).
+- Secrets and configs:
+  - Do not store secrets in config files. Prefer environment variables and ensure logs redact secret-like keys.
+- Reproducibility:
+  - Keep lockfile committed. Avoid network access in build scripts.
+
+## Cryptography
+
+- ECC P-256 for encryption and signatures; Argon2id for password hashing.
+- PBE (Argon2id → AES-256-GCM) for DB files, with TTY prompts masked.
+- Future: hybrid PQC under feature flags.
+
+## Hardening Roadmap
+
+- CI: `cargo audit`, `cargo deny`, Clippy pedantic/nursery, rustfmt check.
+- Forbid `unsafe` (crate-level) or gate behind feature.
+- Document threat model and attack surface at a high level.
+
+# Coding Standards
+
+
 ### Export redaction
 
 Mask sensitive fields while exporting:
